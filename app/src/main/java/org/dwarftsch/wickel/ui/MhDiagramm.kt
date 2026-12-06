@@ -210,7 +210,14 @@ private fun Kennzahlen(kennzahlen: List<VerlaufKennzahl>) {
 
 // ── Balken und gebündelte Kurve ─────────────────────────────────────────────
 
-private data class Wahl(val titel: String, val zeilen: List<Triple<Color, String, String>>, val gesamt: String?, val links: Boolean)
+private data class Wahl(
+    val titel: String,
+    val zeilen: List<Triple<Color, String, String>>,
+    val gesamt: String?,
+    val links: Boolean,
+    /** Breite der y-Achse: so weit rückt der Hinweis ein, damit er ihre Zahlen nicht verdeckt. */
+    val achse: androidx.compose.ui.unit.Dp,
+)
 
 @Composable
 private fun Gebuendelt(d: VerlaufDiagramm, antwort: VerlaufAntwort) {
@@ -341,7 +348,12 @@ private fun Gebuendelt(d: VerlaufDiagramm, antwort: VerlaufAntwort) {
             } else {
                 null
             }
-            HinweisKarte(Wahl(achse[i].lang + if (achse[i].teilweise) " (läuft noch)" else "", zeilen, gesamt, links = i >= n / 2))
+            HinweisKarte(
+                Wahl(
+                    achse[i].lang + if (achse[i].teilweise) " (läuft noch)" else "", zeilen, gesamt,
+                    links = i >= n / 2, achse = with(dichte) { linksPx.toDp() },
+                ),
+            )
         }
     }
 }
@@ -460,6 +472,7 @@ private fun Zeitkurve(d: VerlaufDiagramm, antwort: VerlaufAntwort) {
                     listOf(Triple(farben[ri], d.reihen[ri].name, VerlaufMass.zahl(p.w, d.einheit))),
                     null,
                     links = (t - t0) / (t1 - t0) >= 0.5,
+                    achse = with(dichte) { linksPx.toDp() },
                 ),
             )
         }
@@ -518,7 +531,7 @@ private fun androidx.compose.foundation.layout.BoxScope.HinweisKarte(w: Wahl) {
     Column(
         Modifier
             .align(if (w.links) Alignment.TopStart else Alignment.TopEnd)
-            .padding(horizontal = Mh.abstand2)
+            .padding(start = if (w.links) w.achse + Mh.abstand1 else Mh.abstand2, end = Mh.abstand2)
             .widthIn(max = 220.dp)
             .shadow(if (f.dunkel) 0.dp else 6.dp, form)
             .clip(form)
