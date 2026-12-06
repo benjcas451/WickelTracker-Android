@@ -172,6 +172,13 @@ class ApiService(
      * der Uhr offline erfasster Eintrag landet in den Server-Modi also mit dem
      * Zeitpunkt der Übertragung, nicht dem der Erfassung.
      */
+    override suspend fun getVerlauf(zeitraum: String): String {
+        val url = apiUrl("verlauf").newBuilder().addQueryParameter("zeitraum", zeitraum).build()
+        val antwort = send("GET", url) as? JSONObject
+            ?: throw ApiException("Unerwartete Antwort für den Verlauf")
+        return antwort.toString()
+    }
+
     override suspend fun addEntry(type: WickelType, stoffwindel: Boolean, time: Instant?) {
         send(
             "POST", apiUrl("wickeln"),

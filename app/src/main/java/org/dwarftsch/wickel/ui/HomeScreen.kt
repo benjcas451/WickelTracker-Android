@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -25,8 +27,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,8 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     var zeigeUndoNachfrage by remember { mutableStateOf(false) }
+    // 0 = Eintragen, 1 = Verlauf
+    var ansicht by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         viewModel.meldungen.collect { snackbar.showSnackbar(it) }
@@ -63,7 +69,9 @@ fun HomeScreen(
             MhKopf(
                 titel = "Wickel-Tracker",
                 symbole = {
-                    MhSymbolButton(R.drawable.ic_mh_refresh, "Aktualisieren", viewModel::aktualisieren)
+                    MhSymbolButton(R.drawable.ic_mh_refresh, "Aktualisieren", {
+                        if (ansicht == 1) viewModel.ladeVerlauf() else viewModel.aktualisieren()
+                    })
                     MhSymbolButton(R.drawable.ic_mh_sliders, "Einstellungen", onEinstellungen)
                 },
             )
@@ -71,7 +79,33 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = Mh.farben.bg,
     ) { innenAbstand ->
-        Box(modifier = Modifier.padding(innenAbstand).fillMaxSize()) {
+        Column(modifier = Modifier.padding(innenAbstand).fillMaxSize()) {
+            MhSegmente(
+                optionen = listOf("Eintragen", "Verlauf"),
+                gewaehlt = ansicht,
+                onWahl = {
+                    ansicht = it
+                    if (it == 1 && state.verlauf == null) viewModel.ladeVerlauf()
+                },
+                modifier = Modifier.padding(horizontal = Mh.rand).padding(bottom = Mh.abstand2),
+            )
+            if (ansicht == 1) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = Mh.rand)
+                        .padding(top = Mh.abstand2, bottom = Mh.abstand8),
+                ) {
+                    MhVerlaufAnsicht(
+                        zustand = state.verlauf ?: VerlaufZustand.Laedt,
+                        zeitraeume = VERLAUF_ZEITRAEUME,
+                        zeitraum = state.verlaufZeitraum,
+                        onZeitraum = viewModel::setzeVerlaufZeitraum,
+                        onErneut = viewModel::ladeVerlauf,
+                    )
+                }
+            } else Box(Modifier.fillMaxSize()) {
             when {
                 state.laedt && state.stats == null && state.fehler == null -> MhLaden()
 
@@ -93,6 +127,7 @@ fun HomeScreen(
                         onLetztenRueckgaengig = { zeigeUndoNachfrage = true },
                     )
                 }
+            }
             }
         }
     }
