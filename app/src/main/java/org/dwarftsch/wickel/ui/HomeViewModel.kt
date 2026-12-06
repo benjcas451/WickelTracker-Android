@@ -120,7 +120,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun aktualisieren() {
         val aktiverService = service ?: return
-        state.value = state.value.copy(laedt = true, fehler = null)
+        // Ein geladener Verlauf wäre nach einem neuen Eintrag veraltet: verwerfen,
+        // die Ansicht lädt ihn beim nächsten Öffnen neu.
+        verlaufLauf?.cancel()
+        state.value = state.value.copy(laedt = true, fehler = null, verlauf = null)
         viewModelScope.launch {
             // Erst das Liegengebliebene loswerden, dann laden: sonst zeigte die
             // Statistik einen Serverstand ohne die eigenen Einträge.
