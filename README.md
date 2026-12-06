@@ -226,6 +226,24 @@ mitten im Schreiben nicht die halbe Warteschlange hinterlässt.
 Die Ablage hängt am Zugang (Modus + Basis-URL). Die Uhr bleibt aussen vor:
 sie führt eine eigene Outbox.
 
+## Ansicht „Verlauf“
+
+Unter „Eintragen | Verlauf“ zeigt die App Diagramme über 7 Tage, 30 Tage,
+6 Monate und 1 Jahr. **Der Server rechnet alles aus, die App zeichnet nur**
+(Format: `docs/verlauf-vertrag.md` im Repo DesignGuide, Version 1). Kommt auf
+dem Server ein Diagramm dazu, erscheint es ohne neues Release.
+
+- `ui/MhVerlauf.kt`: Modell, Einlesen, Skala und Zahlformat, Zwischenspeicher,
+  Ablauf „Server, sonst letzter Stand“. `ui/MhDiagramm.kt`: Balken, Kurve,
+  Ring, Legende, Hinweis beim Antippen, Werte als Tabelle. Beide Dateien
+  kommen unverändert aus dem Guide-Bausatz (`native/android`).
+- **Ohne Verbindung** erscheint die zuletzt geladene Antwort des Zeitraums mit
+  „Stand: …“; gibt es keine, ein Satz statt leerer Diagramme.
+- **Demo-Modus:** fest mitgelieferte Beispielantwort
+  (`assets/verlauf/wickel-*.json`, erfundene Zahlen), als Beispiel
+  gekennzeichnet. Die App rechnet auch dort nichts selbst.
+- Die Uhr-App hat keinen Verlauf.
+
 ## Watch-Protokoll (Data-Layer-API)
 
 Die Uhr sendet `MessageClient.sendRequest` an den Pfad `/wickel/request`;
@@ -255,6 +273,7 @@ liegen unter `<Basis-URL>api.php`. Alle Antworten JSON.
 |---|---|
 | `POST api.php?action=wickeln` | Eintrag anlegen: `{"typ": "urin", "stoffwindel": false}` (Typen: urin, stuhlgang, beides; Server stempelt die Zeit selbst) |
 | `GET api.php?action=stats` | Statistik je Zeitraum (today, week, threeWeeks, month) mit total + Prozentanteilen je Typ, plus `last` |
+| `GET api.php?action=verlauf&zeitraum=7t\|30t\|6m\|1j` | Fertig gerechnete Antwort für die Ansicht „Verlauf“ (Verlauf-Vertrag Version 1): Achse, Kennzahlen, Diagramme |
 | `GET api.php?action=last` | letzter Eintrag |
 | `GET api.php?action=heute` | Anzahl heute |
 | `POST api.php?action=undo_last` | letzten Eintrag löschen (404 = keiner vorhanden) |

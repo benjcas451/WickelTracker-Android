@@ -35,6 +35,14 @@ interface WickelService {
      */
     suspend fun undoLast(): Boolean
 
+    /**
+     * Fertig gerechnete Antwort für die Ansicht „Verlauf“ als Rohtext nach
+     * dem Verlauf-Vertrag (`?action=verlauf&zeitraum=7t|30t|6m|1j`), oder
+     * null, wenn diese Quelle keinen Server hat, der rechnet (Demo-Modus).
+     * Die App rechnet hier nichts selbst.
+     */
+    suspend fun getVerlauf(zeitraum: String): String? = null
+
     /** Gibt Ressourcen frei (HTTP-Client bzw. Datenbank-Handle). */
     fun dispose()
 }
@@ -62,7 +70,7 @@ fun createConfiguredWickelService(
  * Kennung des aktuellen Zugangs (Modus + Basis-URL); null im Demo-Modus, der
  * ohnehin lokal arbeitet und keine Warteschlange braucht.
  */
-private fun aktuellerZugang(settings: AppSettings): String? = when (settings.mode) {
+internal fun aktuellerZugang(settings: AppSettings): String? = when (settings.mode) {
     DataSourceMode.API -> "api|${settings.apiBaseUrl}"
     DataSourceMode.API_KEY -> "apiKey|${settings.apiKeyBaseUrl}"
     DataSourceMode.CLOUDFLARE -> "cloudflare|${settings.cloudflareBaseUrl}"

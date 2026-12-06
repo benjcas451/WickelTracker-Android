@@ -17,6 +17,9 @@ import org.dwarftsch.wickel.data.CertSource
 import org.dwarftsch.wickel.data.OfflineService
 import org.dwarftsch.wickel.data.Verbindungswache
 import org.dwarftsch.wickel.data.WickelService
+import org.dwarftsch.wickel.data.ApiException
+import org.dwarftsch.wickel.data.Netzfehler
+import org.dwarftsch.wickel.data.aktuellerZugang
 import org.dwarftsch.wickel.data.createConfiguredWickelService
 import org.dwarftsch.wickel.data.meldung
 import org.dwarftsch.wickel.wear.WatchChangeBus
@@ -33,7 +36,14 @@ data class HomeUiState(
     val offlineGrund: String? = null,
     /** Anzahl der Einträge, die noch auf Übertragung warten. */
     val ausstehend: Int = 0,
+    /** Gewählter Zeitraum der Ansicht „Verlauf“. */
+    val verlaufZeitraum: String = "30t",
+    /** Zustand der Ansicht „Verlauf“; null, solange sie noch nie geöffnet war. */
+    val verlauf: VerlaufZustand? = null,
 )
+
+/** Zeiträume der Ansicht „Verlauf“, wie der Server sie kennt. */
+val VERLAUF_ZEITRAEUME = listOf("7t", "30t", "6m", "1j")
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -93,6 +103,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             stoffwindelEnabled = settings.stoffwindelEnabled,
             offlineGrund = null,
             ausstehend = 0,
+            verlauf = null,
         )
         if (neu is OfflineService) {
             zustandBeobachter = viewModelScope.launch {
@@ -124,6 +135,51 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
+
+    // --- Verlauf -------------------------------------------------------------
+
+    private val verlaufSpeicher = VerlaufSpeicher(application)
+    private var verlaufLauf: Job? = null
+
+    fun setzeVerlaufZeitraum(zeitraum: String) {
+        if (zeitraum !in VERLAUF_ZEITRAEUME) return
+        state.value = state.value.copy(verlaufZeitraum = zeitraum)
+        ladeVerlauf()
+    }
+
+    /**
+     * Holt die fertig gerechnete Antwort vom Server und zeigt sie. Die App
+     * rechnet nichts selbst:
+     * - Demo-Modus: fest mitgelieferte Beispielantwort, als Beispiel gekennzeichnet.
+     * - Ohne Verbindung: letzte geladene Antwort dieses Zeitraums mit „Stand: …“.
+     */
+    fun ladeVerlauf() {
+        val aktiverService = service ?: return
+        val zeitraum = state.value.verlaufZeitraum
+        verlaufLauf?.cancel()
+        state.value = state.value.copy(verlauf = VerlaufZustand.Laedt)
+        verlaufLauf = viewModelScope.launch {
+            val zugang = aktuellerZugang(settings)
+            val zustand = if (zugang == null) {
+                beispielVerlauf(beispielText(zeitraum))
+            } else {
+                ladeVerlaufVomServer(
+                    // Schlüssel je Zugang, damit nach einem Serverwechsel kein fremder Stand erscheint.
+                    schluessel = "${zugang.hashCode()}/$zeitraum",
+                    ablage = verlaufSpeicher,
+                    istNetzfehler = { Netzfehler.aus(it) != null },
+                    fehlertext = { it.meldung() },
+                ) {
+                    aktiverService.getVerlauf(zeitraum) ?: throw ApiException("Diese Datenquelle liefert keinen Verlauf.")
+                }
+            }
+            state.value = state.value.copy(verlauf = zustand)
+        }
+    }
+
+    private fun beispielText(zeitraum: String): String? = runCatching {
+        getApplication<Application>().assets.open("verlauf/wickel-$zeitraum.json").bufferedReader().use { it.readText() }
+    }.getOrNull()
 
     fun setzeStoffwindelActive(aktiv: Boolean) {
         state.value = state.value.copy(stoffwindelActive = aktiv)

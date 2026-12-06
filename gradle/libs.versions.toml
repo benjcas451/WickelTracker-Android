@@ -1,4 +1,6 @@
 [versions]
+# org.json steckt auf dem Gerät im System; JVM-Tests brauchen eine echte Fassung.
+orgJson = "20240303"
 agp = "9.3.1"
 # Pinnt die Kotlin-Version fuer AGPs Built-in Kotlin und den Compose-Compiler
 # (AGP wuerde sonst sein gebuendeltes Minimum verwenden).
@@ -25,6 +27,8 @@ documentfile = "1.0.1"
 desugar = "2.1.4"
 
 [libraries]
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

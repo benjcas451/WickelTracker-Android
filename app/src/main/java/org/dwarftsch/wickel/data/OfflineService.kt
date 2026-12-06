@@ -194,6 +194,9 @@ class OfflineService(
 
     override fun dispose() = innen.dispose()
 
+    /** Lesend und fertig gerechnet: geht unverändert an den Server. */
+    override suspend fun getVerlauf(zeitraum: String): String? = innen.getVerlauf(zeitraum)
+
     override suspend fun getStats(): WickelStats = try {
         val vomServer = innen.getStats()
         speicher.speichere(vomServer)
