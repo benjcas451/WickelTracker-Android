@@ -64,6 +64,13 @@ fun HomeScreen(
         viewModel.meldungen.collect { snackbar.showSnackbar(it) }
     }
 
+    // Verlauf laden, sobald die Ansicht offen ist und (noch) keiner da ist –
+    // auch nach einem neuen Eintrag oder wenn Android die Ansicht wiederherstellt.
+    val verlaufFehlt = state.verlauf == null
+    LaunchedEffect(ansicht, verlaufFehlt) {
+        if (ansicht == 1 && verlaufFehlt) viewModel.ladeVerlauf()
+    }
+
     Scaffold(
         topBar = {
             MhKopf(
@@ -83,10 +90,7 @@ fun HomeScreen(
             MhSegmente(
                 optionen = listOf("Eintragen", "Verlauf"),
                 gewaehlt = ansicht,
-                onWahl = {
-                    ansicht = it
-                    if (it == 1 && state.verlauf == null) viewModel.ladeVerlauf()
-                },
+                onWahl = { ansicht = it },
                 modifier = Modifier.padding(horizontal = Mh.rand).padding(bottom = Mh.abstand2),
             )
             if (ansicht == 1) {
