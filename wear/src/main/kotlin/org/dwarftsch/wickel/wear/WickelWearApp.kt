@@ -145,7 +145,7 @@ private fun Inhalt(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (dashboard.lastType != null) {
-                    val suffix = if (dashboard.stoffwindelEnabled && dashboard.lastStoffwindel) " · Stoffwindel" else ""
+                    val suffix = Zusatzwahl(dashboard.lastStoffwindel, dashboard.lastToepfchen).fuerEintrag(dashboard).anhang
                     Text(
                         "Zuletzt: ${typLabel(dashboard.lastType)}$suffix",
                         fontSize = 14.sp,
@@ -199,32 +199,26 @@ private fun Inhalt(
             }
         }
 
-        // Stoffwindel-Umschalter (nur wenn die Funktion am Telefon aktiviert ist).
+        // Umschalter für den nächsten Eintrag (nur wenn die Funktion am Telefon
+        // aktiviert ist). Ein Eintrag ist nie beides: Der eine schaltet den
+        // anderen aus.
         if (dashboard.stoffwindelEnabled) {
             item {
-                ToggleChip(
-                    checked = model.stoffwindelActive,
-                    onCheckedChange = { model.stoffwindelActive = it },
-                    label = { Text("Stoffwindel", fontSize = 13.sp) },
-                    toggleControl = {
-                        androidx.wear.compose.material.Icon(
-                            imageVector = ToggleChipDefaults.switchIcon(model.stoffwindelActive),
-                            contentDescription = null,
-                        )
-                    },
-                    colors = ToggleChipDefaults.toggleChipColors(
-                        checkedStartBackgroundColor = Mh.farben.selectedBg,
-                        checkedEndBackgroundColor = Mh.farben.selectedBg,
-                        checkedToggleControlColor = Mh.farben.primary,
-                        checkedContentColor = Mh.farben.onSelected,
-                        uncheckedStartBackgroundColor = Mh.farben.surface,
-                        uncheckedEndBackgroundColor = Mh.farben.surface,
-                        uncheckedToggleControlColor = Mh.farben.textTertiary,
-                        uncheckedContentColor = Mh.farben.text,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth(0.9f)
-                        .padding(top = 8.dp),
+                ZusatzUmschalter(
+                    titel = "Stoffwindel",
+                    an = model.zusatz.stoffwindel,
+                    onWechsel = model::setzeStoffwindel,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+        if (dashboard.toepfchenEnabled) {
+            item {
+                ZusatzUmschalter(
+                    titel = "Töpfchen",
+                    an = model.zusatz.toepfchen,
+                    onWechsel = model::setzeToepfchen,
+                    modifier = Modifier.padding(top = if (dashboard.stoffwindelEnabled) 4.dp else 8.dp),
                 )
             }
         }
@@ -338,4 +332,36 @@ private fun FehlerAnsicht(meldung: String, onErneut: () -> Unit) {
             modifier = Modifier.padding(top = 10.dp),
         )
     }
+}
+
+/** Umschalter „Stoffwindel“ bzw. „Töpfchen“ für den nächsten Eintrag. */
+@Composable
+private fun ZusatzUmschalter(
+    titel: String,
+    an: Boolean,
+    onWechsel: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ToggleChip(
+        checked = an,
+        onCheckedChange = onWechsel,
+        label = { Text(titel, fontSize = 13.sp) },
+        toggleControl = {
+            androidx.wear.compose.material.Icon(
+                imageVector = ToggleChipDefaults.switchIcon(an),
+                contentDescription = null,
+            )
+        },
+        colors = ToggleChipDefaults.toggleChipColors(
+            checkedStartBackgroundColor = Mh.farben.selectedBg,
+            checkedEndBackgroundColor = Mh.farben.selectedBg,
+            checkedToggleControlColor = Mh.farben.primary,
+            checkedContentColor = Mh.farben.onSelected,
+            uncheckedStartBackgroundColor = Mh.farben.surface,
+            uncheckedEndBackgroundColor = Mh.farben.surface,
+            uncheckedToggleControlColor = Mh.farben.textTertiary,
+            uncheckedContentColor = Mh.farben.text,
+        ),
+        modifier = modifier.fillMaxWidth(0.9f),
+    )
 }

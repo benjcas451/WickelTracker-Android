@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.dwarftsch.wickel.data.WickelService
+import org.dwarftsch.wickel.WickelStats
 import org.dwarftsch.wickel.WickelType
 import org.dwarftsch.wickel.data.AppSettings
 import org.dwarftsch.wickel.data.CertSource
@@ -28,8 +29,12 @@ import java.time.format.DateTimeFormatter
  *   Antwort: {"ok": true, "data": { ... }} bzw. {"ok": false, "error": "..."}
  *
  * Aktionen:
- *   getDashboard -> {today_total, stoffwindel_enabled, last_type?, last_time?, last_stoffwindel}
- *   createEntry {typ, stoffwindel?, time?} -> Dashboard nach dem Anlegen
+ *   getDashboard -> {today_total, stoffwindel_enabled, toepfchen_enabled,
+ *                    last_type?, last_time?, last_stoffwindel, last_toepfchen}
+ *   createEntry {typ, stoffwindel?, toepfchen?, time?} -> Dashboard nach dem Anlegen
+ *
+ * `toepfchen_enabled`, `last_toepfchen` und `toepfchen` kamen später dazu; eine
+ * ältere Uhr-App überliest bzw. sendet sie nicht (dann „nein“).
  *   undoLast -> Dashboard nach dem Löschen (+ removed: true/false)
  */
 class WearRequestService : WearableListenerService() {
@@ -74,6 +79,8 @@ class WearRequestService : WearableListenerService() {
                 service.addEntry(
                     type = WickelType.fromApi(argumente.optString("typ")),
                     stoffwindel = argumente.optBoolean("stoffwindel", false),
+                    // Fehlt bei einer Uhr-App aus der Zeit vor „Töpfchen“.
+                    toepfchen = argumente.optBoolean("toepfchen", false),
                     time = argumente.optString("time").takeIf { it.isNotEmpty() }
                         ?.let { runCatching { parseIsoZeit(it) }.getOrNull() },
                 )
@@ -101,20 +108,8 @@ class WearRequestService : WearableListenerService() {
         }
     }
 
-    private suspend fun dashboard(service: WickelService, settings: AppSettings): JSONObject {
-        val stats = service.getStats()
-        return JSONObject().apply {
-            put("today_total", stats.today.total)
-            put("stoffwindel_enabled", settings.stoffwindelEnabled)
-            val last = stats.last
-            if (!last.isEmpty) {
-                put("last_type", last.type?.apiValue)
-                // java.time auf der Uhr erwartet eine explizite Zeitzone; UTC mit "Z".
-                last.time?.let { put("last_time", DateTimeFormatter.ISO_INSTANT.format(it)) }
-                put("last_stoffwindel", last.stoffwindel)
-            }
-        }
-    }
+    private suspend fun dashboard(service: WickelService, settings: AppSettings): JSONObject =
+        dashboardFuerUhr(service.getStats(), settings.stoffwindelEnabled, settings.toepfchenEnabled)
 
     private fun erfolg(daten: JSONObject): ByteArray =
         JSONObject()
@@ -133,5 +128,24 @@ class WearRequestService : WearableListenerService() {
     private companion object {
         /** Muss zu `PhoneConnection.REQUEST_PATH` im :wear-Modul passen. */
         const val REQUEST_PATH = "/wickel/request"
+    }
+}
+
+/** Das Dashboard, wie es die Uhr bekommt (Felder siehe Kopfkommentar oben). */
+internal fun dashboardFuerUhr(
+    stats: WickelStats,
+    stoffwindelEnabled: Boolean,
+    toepfchenEnabled: Boolean,
+): JSONObject = JSONObject().apply {
+    put("today_total", stats.today.total)
+    put("stoffwindel_enabled", stoffwindelEnabled)
+    put("toepfchen_enabled", toepfchenEnabled)
+    val last = stats.last
+    if (!last.isEmpty) {
+        put("last_type", last.type?.apiValue)
+        // java.time auf der Uhr erwartet eine explizite Zeitzone; UTC mit "Z".
+        last.time?.let { put("last_time", DateTimeFormatter.ISO_INSTANT.format(it)) }
+        put("last_stoffwindel", last.stoffwindel)
+        put("last_toepfchen", last.toepfchen)
     }
 }

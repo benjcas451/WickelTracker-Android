@@ -71,8 +71,9 @@ Die App spricht die Wickel-Tracker-API unter <Basis-URL>api.php an. Alle Antwort
 Endpunkte:
 
 • POST <Basis-URL>api.php?action=wickeln
-  Neuen Eintrag anlegen, Body: {"typ": "urin", "stoffwindel": false}
+  Neuen Eintrag anlegen, Body: {"typ": "urin", "stoffwindel": false, "toepfchen": false}
   Erlaubte Typen: urin, stuhlgang, beides
+  Ein Eintrag ist entweder Stoffwindel oder Töpfchen, nicht beides (sonst 400).
   Antwort: {"ok": true, "id": 42, "typ": "urin", "zeit": "14:30"}
 
 • GET <Basis-URL>api.php?action=last
@@ -119,6 +120,9 @@ Tabelle "entries":
 • stoffwindel
   INTEGER (0/1): Eintrag war eine Stoffwindel
 
+• toepfchen
+  INTEGER (0/1): Eintrag war auf dem Töpfchen (nie zugleich Stoffwindel)
+
 Die Statistik (heute / 7 Tage / 3 Wochen / 30 Tage) wird lokal aus diesen Einträgen berechnet – mit denselben Prozentwerten wie die Server-API.
 
 Sicherung & Gerätewechsel
@@ -164,6 +168,7 @@ fun SettingsScreen(
     var infoDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     var restoreBestaetigen by remember { mutableStateOf(false) }
     var stoffwindelEnabled by remember { mutableStateOf(settings.stoffwindelEnabled) }
+    var toepfchenEnabled by remember { mutableStateOf(settings.toepfchenEnabled) }
 
     fun zeige(text: String) {
         scope.launch { snackbar.showSnackbar(text) }
@@ -452,6 +457,17 @@ fun SettingsScreen(
                     settings.stoffwindelEnabled = it
                 },
                 symbol = R.drawable.ic_mh_diaper,
+            )
+            MhTrennlinie()
+            MhSchalterZeile(
+                titel = "Töpfchen-Funktion",
+                untertitel = "Zeigt beim Eintragen eine Umschaltfläche für das Töpfchen",
+                an = toepfchenEnabled,
+                onWechsel = {
+                    toepfchenEnabled = it
+                    settings.toepfchenEnabled = it
+                },
+                symbol = R.drawable.ic_mh_potty,
             )
 
             MhGruppenLabel("Erklärung")

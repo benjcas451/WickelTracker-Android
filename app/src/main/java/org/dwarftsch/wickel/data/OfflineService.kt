@@ -31,6 +31,7 @@ data class Warteeintrag(
      * beim Nachholen die falsche Uhrzeit.
      */
     val time: Instant,
+    val toepfchen: Boolean = false,
 )
 
 /** Der Offline-Zustand, den die Oberfläche anzeigt. */
@@ -68,6 +69,7 @@ class OfflineSpeicher(context: Context, zugang: String) {
                 type = WickelType.fromApi(o.optString("type")),
                 stoffwindel = o.optBoolean("stoffwindel"),
                 time = parseIsoZeit(o.optString("time")),
+                toepfchen = o.optBoolean("toepfchen"),
             )
         }
     }
@@ -79,6 +81,7 @@ class OfflineSpeicher(context: Context, zugang: String) {
                 JSONObject()
                     .put("type", e.type.apiValue)
                     .put("stoffwindel", e.stoffwindel)
+                    .put("toepfchen", e.toepfchen)
                     .put("time", e.time.toString()),
             )
         }
@@ -104,6 +107,7 @@ class OfflineSpeicher(context: Context, zugang: String) {
                 type = letzterTyp,
                 time = letzteZeit?.let { parseIsoZeit(it) },
                 stoffwindel = json.optBoolean("last_stoffwindel"),
+                toepfchen = json.optBoolean("last_toepfchen"),
             ),
         )
     }
@@ -120,6 +124,7 @@ class OfflineSpeicher(context: Context, zugang: String) {
                     stats.last.type?.let { put("last_type", it.apiValue) }
                     stats.last.time?.let { put("last_time", it.toString()) }
                     put("last_stoffwindel", stats.last.stoffwindel)
+                    put("last_toepfchen", stats.last.toepfchen)
                 },
         )
     }
@@ -132,6 +137,7 @@ class OfflineSpeicher(context: Context, zugang: String) {
             stuhlgangPct = json.optInt("stuhlgang_pct"),
             beidesPct = json.optInt("beides_pct"),
             stoffwindelPct = json.optInt("stoffwindel_pct"),
+            toepfchenPct = json.optInt("toepfchen_pct"),
         )
     }
 
@@ -141,6 +147,7 @@ class OfflineSpeicher(context: Context, zugang: String) {
         .put("stuhlgang_pct", werte.stuhlgangPct)
         .put("beides_pct", werte.beidesPct)
         .put("stoffwindel_pct", werte.stoffwindelPct)
+        .put("toepfchen_pct", werte.toepfchenPct)
 
     private fun lies(datei: File): JSONObject? =
         runCatching { JSONObject(datei.readText()) }.getOrNull()
@@ -209,21 +216,21 @@ class OfflineService(
         sperre.withLock { anwenden(stand, warteschlange) }
     }
 
-    override suspend fun addEntry(type: WickelType, stoffwindel: Boolean, time: Instant?) {
+    override suspend fun addEntry(type: WickelType, stoffwindel: Boolean, toepfchen: Boolean, time: Instant?) {
         val zeit = time ?: Instant.now()
         // Reihenfolge wahren: Steht schon etwas an, gehört auch das Neue
         // hinten dran, statt es am Stau vorbeizuschicken.
         if (!istLeer()) {
-            reiheEin(Warteeintrag(type, stoffwindel, zeit))
+            reiheEin(Warteeintrag(type, stoffwindel, zeit, toepfchen))
             return
         }
         try {
-            innen.addEntry(type, stoffwindel, time)
+            innen.addEntry(type, stoffwindel, toepfchen, time)
             melde(null)
         } catch (fehler: Throwable) {
             if (Netzfehler.aus(fehler) != Netzfehler.NIE_GESENDET) throw fehler
             melde(fehler.meldung())
-            reiheEin(Warteeintrag(type, stoffwindel, zeit))
+            reiheEin(Warteeintrag(type, stoffwindel, zeit, toepfchen))
         }
     }
 
@@ -264,7 +271,7 @@ class OfflineService(
         while (true) {
             val naechster = sperre.withLock { warteschlange.firstOrNull() } ?: break
             try {
-                innen.addEntry(naechster.type, naechster.stoffwindel, naechster.time)
+                innen.addEntry(naechster.type, naechster.stoffwindel, naechster.toepfchen, naechster.time)
                 entferneErsten()
             } catch (fehler: Throwable) {
                 if (Netzfehler.aus(fehler) != null) {
@@ -340,7 +347,7 @@ class OfflineService(
         val bisher = werte.last.time
         if (neuester != null && (bisher == null || neuester.time > bisher)) {
             werte = werte.copy(
-                last = LastEntry(neuester.type, neuester.time, neuester.stoffwindel),
+                last = LastEntry(neuester.type, neuester.time, neuester.stoffwindel, neuester.toepfchen),
             )
         }
         return werte

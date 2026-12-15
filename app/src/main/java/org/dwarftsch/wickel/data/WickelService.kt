@@ -27,7 +27,12 @@ interface WickelService {
      * Die Server-API kennt dafür keinen Parameter und stempelt selbst,
      * dort wirkt [time] daher nicht (siehe [ApiService.addEntry]).
      */
-    suspend fun addEntry(type: WickelType, stoffwindel: Boolean = false, time: Instant? = null)
+    suspend fun addEntry(
+        type: WickelType,
+        stoffwindel: Boolean = false,
+        toepfchen: Boolean = false,
+        time: Instant? = null,
+    )
 
     /**
      * Letzten Eintrag rückgängig machen.

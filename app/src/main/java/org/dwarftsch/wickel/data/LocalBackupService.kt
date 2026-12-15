@@ -7,7 +7,8 @@ import java.time.format.DateTimeFormatter
 /**
  * Portables JSON-Backup der lokalen Datenbank. Format identisch zur
  * Flutter-App (format=1, app=wickel), damit alte Backups weiterhin
- * wiederhergestellt werden können und umgekehrt.
+ * wiederhergestellt werden können und umgekehrt. Das Feld `toepfchen` kam
+ * später dazu: fehlt es, ist der Eintrag keiner; ältere Apps überlesen es.
  */
 object LocalBackupService {
 
@@ -26,6 +27,7 @@ object LocalBackupService {
                 "type" to row.type,
                 "time" to row.time,
                 "stoffwindel" to row.stoffwindel,
+                "toepfchen" to row.toepfchen,
             )
         }
         val payload = linkedMapOf<String, Any?>(
@@ -104,7 +106,15 @@ object LocalBackupService {
             if (stoffwindel != 0 && stoffwindel != 1) {
                 throw IllegalArgumentException("Eintrag $id hat einen ungültigen Stoffwindel-Wert.")
             }
-            result.add(EntryRow(id, type, time, stoffwindel))
+            // Sicherungen aus der Zeit vor „Töpfchen“ haben das Feld nicht.
+            val toepfchen = raw.optInt("toepfchen", if (raw.has("toepfchen")) -1 else 0)
+            if (toepfchen != 0 && toepfchen != 1) {
+                throw IllegalArgumentException("Eintrag $id hat einen ungültigen Töpfchen-Wert.")
+            }
+            if (stoffwindel == 1 && toepfchen == 1) {
+                throw IllegalArgumentException("Eintrag $id ist zugleich Stoffwindel und Töpfchen.")
+            }
+            result.add(EntryRow(id, type, time, stoffwindel, toepfchen))
         }
         return result
     }

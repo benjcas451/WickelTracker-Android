@@ -144,6 +144,7 @@ class ApiService(
                 stuhlgangPct = json.optInt("stuhlgang", 0),
                 beidesPct = json.optInt("beides", 0),
                 stoffwindelPct = json.optInt("stoffwindelPct", 0),
+                toepfchenPct = json.optInt("toepfchenPct", 0),
             )
         }
         val lastJson = data.optJSONObject("last")
@@ -153,6 +154,7 @@ class ApiService(
                 time = lastJson.optString("time").takeIf { it.isNotEmpty() }
                     ?.let { runCatching { parseIsoZeit(it) }.getOrNull() },
                 stoffwindel = lastJson.optBoolean("stoffwindel", false),
+                toepfchen = lastJson.optBoolean("toepfchen", false),
             )
         } else {
             LastEntry()
@@ -179,11 +181,12 @@ class ApiService(
         return antwort.toString()
     }
 
-    override suspend fun addEntry(type: WickelType, stoffwindel: Boolean, time: Instant?) {
-        send(
-            "POST", apiUrl("wickeln"),
-            JSONObject().put("typ", type.apiValue).put("stoffwindel", stoffwindel),
-        )
+    override suspend fun addEntry(type: WickelType, stoffwindel: Boolean, toepfchen: Boolean, time: Instant?) {
+        val koerper = JSONObject().put("typ", type.apiValue).put("stoffwindel", stoffwindel)
+        // Nur bei einem Töpfchen-Eintrag; fehlt das Feld, heisst das „nein“.
+        // Beide Merkmale zugleich weist der Server mit 400 ab.
+        if (toepfchen) koerper.put("toepfchen", true)
+        send("POST", apiUrl("wickeln"), koerper)
     }
 
     override suspend fun undoLast(): Boolean {
