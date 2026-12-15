@@ -91,6 +91,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_STOFFWINDEL, false)
         set(value) = prefs.edit().putBoolean(KEY_STOFFWINDEL, value).apply()
 
+    /** Zeigt beim Eintragen die Töpfchen-Umschaltfläche an. */
+    var toepfchenEnabled: Boolean
+        get() = prefs.getBoolean(KEY_TOEPFCHEN, false)
+        set(value) = prefs.edit().putBoolean(KEY_TOEPFCHEN, value).apply()
+
     /** SAF-Ordner-URI der Zertifikate; null, solange keiner gewählt wurde. */
     var certFolderUri: String?
         get() = prefs.getString(KEY_CERT_FOLDER_URI, null)
@@ -130,6 +135,7 @@ class AppSettings(context: Context) {
         const val KEY_CF_CLIENT_SECRET = "cf_access_client_secret"
         const val KEY_CERT_FOLDER_URI = "cert_folder_uri"
         const val KEY_STOFFWINDEL = "stoffwindel_enabled"
+        const val KEY_TOEPFCHEN = "toepfchen_enabled"
         const val KEY_MIGRIERT = "migriert_von_flutter"
     }
 }

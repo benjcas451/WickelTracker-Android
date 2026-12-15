@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.dwarftsch.wickel.LastEntry
+import org.dwarftsch.wickel.NIE_BEIDES
 import org.dwarftsch.wickel.PeriodStats
 import org.dwarftsch.wickel.WickelStats
 import org.dwarftsch.wickel.WickelType
@@ -23,13 +24,14 @@ data class EntryRow(
     val type: String,
     val time: String,
     val stoffwindel: Int,
+    val toepfchen: Int = 0,
 )
 
 /**
  * Lokaler Modus: speichert Einträge in derselben SQLite-Datenbank, die schon
- * die Flutter-App (sqflite) verwendet hat – gleicher Dateiname, gleiches
- * Schema, gleiche Version. Bestehende Daten werden dadurch beim Umstieg auf
- * die native App nahtlos übernommen.
+ * die Flutter-App (sqflite) verwendet hat – gleicher Dateiname, das Schema
+ * baut auf ihrem auf. Bestehende Daten werden dadurch beim Umstieg auf die
+ * native App nahtlos übernommen.
  */
 class DemoService(context: Context) : WickelService {
 
@@ -45,7 +47,8 @@ class DemoService(context: Context) : WickelService {
                   id INTEGER PRIMARY KEY AUTOINCREMENT,
                   type TEXT NOT NULL,
                   time TEXT NOT NULL,
-                  stoffwindel INTEGER NOT NULL DEFAULT 0
+                  stoffwindel INTEGER NOT NULL DEFAULT 0,
+                  toepfchen INTEGER NOT NULL DEFAULT 0
                 )
                 """.trimIndent(),
             )
@@ -56,6 +59,10 @@ class DemoService(context: Context) : WickelService {
             if (oldVersion < 2) {
                 db.execSQL("ALTER TABLE entries ADD COLUMN stoffwindel INTEGER NOT NULL DEFAULT 0")
             }
+            // Version 3: Merkmal „Töpfchen“. Vorhandene Einträge sind keine.
+            if (oldVersion < 3) {
+                db.execSQL("ALTER TABLE entries ADD COLUMN toepfchen INTEGER NOT NULL DEFAULT 0")
+            }
         }
     }
 
@@ -64,7 +71,7 @@ class DemoService(context: Context) : WickelService {
         // Nach Zeit sortiert, nicht nach id: Einträge von der Uhr können
         // nachträglich mit älterem Zeitpunkt eintreffen.
         val last = db.query(
-            "entries", arrayOf("type", "time", "stoffwindel"),
+            "entries", arrayOf("type", "time", "stoffwindel", "toepfchen"),
             null, null, null, null, "time DESC, id DESC", "1",
         ).use { cursor ->
             if (cursor.moveToNext()) {
@@ -72,6 +79,7 @@ class DemoService(context: Context) : WickelService {
                     type = WickelType.fromApi(cursor.getString(0)),
                     time = parseIsoZeit(cursor.getString(1)),
                     stoffwindel = cursor.getInt(2) == 1,
+                    toepfchen = cursor.getInt(3) == 1,
                 )
             } else {
                 LastEntry()
@@ -89,7 +97,7 @@ class DemoService(context: Context) : WickelService {
     /** Statistik für alle Einträge ab [seit] (Prozentwerte wie die Server-API). */
     private fun periode(db: SQLiteDatabase, seit: Instant): PeriodStats =
         db.query(
-            "entries", arrayOf("type", "stoffwindel"),
+            "entries", arrayOf("type", "stoffwindel", "toepfchen"),
             "time >= ?", arrayOf(zuDb(seit)),
             null, null, null,
         ).use { cursor ->
@@ -98,9 +106,11 @@ class DemoService(context: Context) : WickelService {
             var stuhl = 0
             var beides = 0
             var sw = 0
+            var topf = 0
             while (cursor.moveToNext()) {
                 total++
                 if (cursor.getInt(1) == 1) sw++
+                if (cursor.getInt(2) == 1) topf++
                 when (WickelType.fromApi(cursor.getString(0))) {
                     WickelType.URIN -> urin++
                     WickelType.STUHLGANG -> stuhl++
@@ -114,15 +124,19 @@ class DemoService(context: Context) : WickelService {
                 stuhlgangPct = pct(stuhl),
                 beidesPct = pct(beides),
                 stoffwindelPct = pct(sw),
+                toepfchenPct = pct(topf),
             )
         }
 
-    override suspend fun addEntry(type: WickelType, stoffwindel: Boolean, time: Instant?) =
+    override suspend fun addEntry(type: WickelType, stoffwindel: Boolean, toepfchen: Boolean, time: Instant?) =
         withContext(Dispatchers.IO) {
+            // Wie der Server: ein Eintrag ist höchstens eines von beiden.
+            require(!(stoffwindel && toepfchen)) { NIE_BEIDES }
             val werte = ContentValues().apply {
                 put("type", type.apiValue)
                 put("time", zuDb(time ?: Instant.now()))
                 put("stoffwindel", if (stoffwindel) 1 else 0)
+                put("toepfchen", if (toepfchen) 1 else 0)
             }
             helper.writableDatabase.insertOrThrow("entries", null, werte)
             Unit
@@ -155,6 +169,7 @@ class DemoService(context: Context) : WickelService {
                             type = cursor.getString(cursor.getColumnIndexOrThrow("type")),
                             time = cursor.getString(cursor.getColumnIndexOrThrow("time")),
                             stoffwindel = cursor.getInt(cursor.getColumnIndexOrThrow("stoffwindel")),
+                            toepfchen = cursor.getInt(cursor.getColumnIndexOrThrow("toepfchen")),
                         ),
                     )
                 }
@@ -178,6 +193,7 @@ class DemoService(context: Context) : WickelService {
                     put("type", row.type)
                     put("time", row.time)
                     put("stoffwindel", row.stoffwindel)
+                    put("toepfchen", row.toepfchen)
                 }
                 db.insertOrThrow("entries", null, werte)
             }
@@ -190,7 +206,9 @@ class DemoService(context: Context) : WickelService {
     private companion object {
         /** Muss zum sqflite-Bestand der Flutter-App passen. */
         const val DB_NAME = "wickel_demo.db"
-        const val DB_VERSION = 2
+
+        /** 2 = letzter Stand der Flutter-App, 3 = Spalte `toepfchen`. */
+        const val DB_VERSION = 3
 
         /**
          * Zeitpunkte werden – wie von der Flutter-App – als ISO 8601 in UTC

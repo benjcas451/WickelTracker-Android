@@ -32,6 +32,7 @@ data class PeriodStats(
     val stuhlgangPct: Int = 0,
     val beidesPct: Int = 0,
     val stoffwindelPct: Int = 0,
+    val toepfchenPct: Int = 0,
 ) {
     fun pctOf(type: WickelType): Int = when (type) {
         WickelType.URIN -> urinPct
@@ -49,8 +50,38 @@ data class LastEntry(
     val type: WickelType? = null,
     val time: Instant? = null,
     val stoffwindel: Boolean = false,
+    val toepfchen: Boolean = false,
 ) {
     val isEmpty: Boolean get() = type == null
+}
+
+/** Ablehnung eines Eintrags mit beiden Merkmalen – derselbe Text wie beim Server. */
+const val NIE_BEIDES = "Ein Eintrag ist entweder Stoffwindel oder Töpfchen, nicht beides"
+
+/**
+ * Stand der beiden Umschaltflächen „Stoffwindel“ und „Töpfchen“ für den
+ * nächsten Eintrag. Ein Eintrag ist höchstens eines von beiden: Wer das eine
+ * auf „Ja“ stellt, stellt das andere auf „Nein“. Beide dürfen „Nein“ sein.
+ */
+data class Zusatzwahl(val stoffwindel: Boolean = false, val toepfchen: Boolean = false) {
+    fun mitStoffwindel(ja: Boolean): Zusatzwahl = Zusatzwahl(stoffwindel = ja, toepfchen = toepfchen && !ja)
+
+    fun mitToepfchen(ja: Boolean): Zusatzwahl = Zusatzwahl(stoffwindel = stoffwindel && !ja, toepfchen = ja)
+
+    /**
+     * Was mit dem Eintrag tatsächlich mitgeht: nur Merkmale, deren Funktion in
+     * den Einstellungen eingeschaltet ist.
+     */
+    fun fuerEintrag(stoffwindelFunktion: Boolean, toepfchenFunktion: Boolean): Zusatzwahl =
+        Zusatzwahl(stoffwindel = stoffwindelFunktion && stoffwindel, toepfchen = toepfchenFunktion && toepfchen)
+
+    /** Anhang für Meldungen, etwa „ · Töpfchen“; leer ohne Merkmal. */
+    val anhang: String
+        get() = when {
+            stoffwindel -> " · Stoffwindel"
+            toepfchen -> " · Töpfchen"
+            else -> ""
+        }
 }
 
 /**

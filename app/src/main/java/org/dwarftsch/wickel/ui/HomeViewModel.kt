@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.dwarftsch.wickel.WickelStats
 import org.dwarftsch.wickel.WickelType
+import org.dwarftsch.wickel.Zusatzwahl
 import org.dwarftsch.wickel.data.AppSettings
 import org.dwarftsch.wickel.data.CertSource
 import org.dwarftsch.wickel.data.OfflineService
@@ -30,8 +31,13 @@ data class HomeUiState(
     val stats: WickelStats? = null,
     /** Stoffwindel-Funktion in den Einstellungen aktiviert? */
     val stoffwindelEnabled: Boolean = false,
-    /** Umschaltfläche: nächster Eintrag ist eine Stoffwindel. */
-    val stoffwindelActive: Boolean = false,
+    /** Töpfchen-Funktion in den Einstellungen aktiviert? */
+    val toepfchenEnabled: Boolean = false,
+    /**
+     * Die Umschaltflächen: Der nächste Eintrag ist eine Stoffwindel oder einer
+     * auf dem Töpfchen – nie beides. „Ja“ bleibt stehen, bis man es zurückstellt.
+     */
+    val zusatz: Zusatzwahl = Zusatzwahl(),
     /** Grund der abgebrochenen Verbindung; null heisst „online“. */
     val offlineGrund: String? = null,
     /** Anzahl der Einträge, die noch auf Übertragung warten. */
@@ -101,6 +107,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // stehen bleiben.
         state.value = state.value.copy(
             stoffwindelEnabled = settings.stoffwindelEnabled,
+            toepfchenEnabled = settings.toepfchenEnabled,
             offlineGrund = null,
             ausstehend = 0,
             verlauf = null,
@@ -185,16 +192,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }.getOrNull()
 
     fun setzeStoffwindelActive(aktiv: Boolean) {
-        state.value = state.value.copy(stoffwindelActive = aktiv)
+        state.value = state.value.copy(zusatz = state.value.zusatz.mitStoffwindel(aktiv))
+    }
+
+    fun setzeToepfchenActive(aktiv: Boolean) {
+        state.value = state.value.copy(zusatz = state.value.zusatz.mitToepfchen(aktiv))
     }
 
     fun anlegen(type: WickelType) {
         val aktiverService = service ?: return
-        val sw = state.value.stoffwindelEnabled && state.value.stoffwindelActive
+        val zusatz = state.value.zusatz.fuerEintrag(
+            stoffwindelFunktion = state.value.stoffwindelEnabled,
+            toepfchenFunktion = state.value.toepfchenEnabled,
+        )
         viewModelScope.launch {
-            runCatching { aktiverService.addEntry(type, stoffwindel = sw) }.fold(
+            runCatching {
+                aktiverService.addEntry(type, stoffwindel = zusatz.stoffwindel, toepfchen = zusatz.toepfchen)
+            }.fold(
                 onSuccess = {
-                    meldungenFlow.tryEmit("${type.label} eingetragen${if (sw) " · Stoffwindel" else ""}")
+                    meldungenFlow.tryEmit("${type.label} eingetragen${zusatz.anhang}")
                     aktualisieren()
                 },
                 onFailure = { meldungenFlow.tryEmit("Fehler: ${it.meldung()}") },

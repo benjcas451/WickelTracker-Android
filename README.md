@@ -1,7 +1,7 @@
 # Wickel-Tracker (Android + Wear OS)
 
 Native Android-App zur Erfassung von Wickel-Vorgängen (Urin / Stuhlgang /
-Beides, optional Stoffwindel), mit eigenständiger Wear-OS-App. Kotlin,
+Beides, optional Stoffwindel oder Töpfchen), mit eigenständiger Wear-OS-App. Kotlin,
 Jetpack Compose, AGP 9 mit Built-in Kotlin. Portiert von einer Flutter-App —
 Bestandsdaten und -einstellungen werden beim Update nahtlos übernommen
 (Details unten).
@@ -106,8 +106,9 @@ Die App ersetzt eine Flutter-App unter derselben applicationId
 (`org.dwarftsch.wickel`). Beim Update bleiben alle Nutzerdaten erhalten:
 
 - **SQLite:** identische Datei `wickel_demo.db` (Standard-Datenbankpfad),
-  identisches Schema, `user_version 2` inkl. Upgrade-Pfad von v1
-  (`stoffwindel`-Spalte). Zeitstempel als ISO 8601 UTC (lexikalisch
+  Schema der Flutter-App (`user_version 2`, Upgrade-Pfad von v1 mit der
+  `stoffwindel`-Spalte) plus `user_version 3` mit der Spalte `toepfchen`.
+  Zeitstempel als ISO 8601 UTC (lexikalisch
   sortierbar); der Parser toleriert auch die Mikrosekunden-Präzision
   alter Dart-Einträge. `last`/`undo` sortieren nach `time`, nicht `id` —
   Uhr-Einträge können nachträglich mit älterem Zeitpunkt eintreffen.
@@ -256,12 +257,16 @@ Antwort:  {"ok": true, "data": { ... }}  bzw.  {"ok": false, "error": "..."}
 ```
 
 Aktionen: `getDashboard` (`today_total`, `stoffwindel_enabled`,
-`last_type`/`last_time`/`last_stoffwindel`), `createEntry`
-(`{"typ": "urin", "stoffwindel": false}`), `undoLast`. Die Uhr hat
+`toepfchen_enabled`, `last_type`/`last_time`/`last_stoffwindel`/
+`last_toepfchen`), `createEntry`
+(`{"typ": "urin", "stoffwindel": false, "toepfchen": false}`), `undoLast`.
+Die Töpfchen-Felder kamen mit 2.3.0 dazu; fehlen sie (ältere App auf der
+anderen Seite), heißt das „nein“. Die Uhr hat
 **keine eigene Datenquelle** — alles läuft über die auf dem Telefon
 gewählte Quelle. Sie spiegelt das letzte Dashboard lokal und bietet die
-drei Typen als Ein-Tipp-Kacheln an (+ Stoffwindel-Umschalter, wenn die
-Funktion am Telefon aktiviert ist). Das Telefon meldet die Capability
+drei Typen als Ein-Tipp-Kacheln an (+ Umschalter „Stoffwindel“ und
+„Töpfchen“, wenn die jeweilige Funktion am Telefon aktiviert ist; auf der
+Uhr gilt die Wahl für einen Eintrag). Das Telefon meldet die Capability
 `wickel_phone_app` (res/values/wear.xml).
 
 ## REST-API & Datenmodell
@@ -271,15 +276,29 @@ liegen unter `<Basis-URL>api.php`. Alle Antworten JSON.
 
 | Endpunkt | Zweck |
 |---|---|
-| `POST api.php?action=wickeln` | Eintrag anlegen: `{"typ": "urin", "stoffwindel": false}` (Typen: urin, stuhlgang, beides; Server stempelt die Zeit selbst) |
-| `GET api.php?action=stats` | Statistik je Zeitraum (today, week, threeWeeks, month) mit total + Prozentanteilen je Typ, plus `last` |
+| `POST api.php?action=wickeln` | Eintrag anlegen: `{"typ": "urin", "stoffwindel": false}` (Typen: urin, stuhlgang, beides; Server stempelt die Zeit selbst). Töpfchen-Eintrag: zusätzlich `"toepfchen": true` – die App sendet das Feld nur dann. Beide Merkmale zugleich lehnt der Server mit 400 ab |
+| `GET api.php?action=stats` | Statistik je Zeitraum (today, week, threeWeeks, month) mit total + Prozentanteilen je Typ, `stoffwindelPct` und `toepfchenPct`, plus `last` (mit `stoffwindel`, `toepfchen`). Fehlende Felder gelten als 0 bzw. nein |
 | `GET api.php?action=verlauf&zeitraum=7t\|30t\|6m\|1j` | Fertig gerechnete Antwort für die Ansicht „Verlauf“ (Verlauf-Vertrag Version 1): Achse, Kennzahlen, Diagramme |
 | `GET api.php?action=last` | letzter Eintrag |
 | `GET api.php?action=heute` | Anzahl heute |
 | `POST api.php?action=undo_last` | letzten Eintrag löschen (404 = keiner vorhanden) |
 | `POST api.php?action=undo` | Eintrag nach ID löschen: `{"id": 42}` |
 
-Lokale Tabelle: `entries(id, type, time, stoffwindel)`.
+Lokale Tabelle: `entries(id, type, time, stoffwindel, toepfchen)`.
+
+### Stoffwindel und Töpfchen
+
+Beide Funktionen werden in den Einstellungen je Gerät eingeschaltet
+(Standard aus) und zeigen dann auf der Startseite je eine Umschaltfläche für
+den nächsten Eintrag. **Ein Eintrag ist entweder Stoffwindel oder Töpfchen,
+nie beides:** Wer die eine auf „Ja“ stellt, stellt die andere auf „Nein“
+(`Zusatzwahl` in `Models.kt`); beide dürfen auf „Nein“ stehen, „Ja“ bleibt
+stehen, bis man es zurückstellt. Dieselbe Regel gilt im lokalen Modus
+(Eintrag mit beiden Merkmalen wird abgelehnt), in der lokalen Sicherung
+(Feld `toepfchen`, 0/1; fehlt es in einer älteren Sicherung, gilt 0) und in
+der Offline-Warteschlange. Im Verlauf liefert der Server bei vorhandenen
+Töpfchen-Einträgen ein zusätzliches Diagramm „Töpfchen pro Tag“; die App
+zeichnet es ohne eigene Logik.
 
 ## Design-System „Minze & Honig“ 2.0
 

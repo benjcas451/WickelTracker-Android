@@ -40,8 +40,8 @@ android {
         // waehrend die Handy-App auf 37 ging.
         targetSdk = 37
         versionCode = wearVersionCodeOffset +
-            ((findProperty("buildNumber") as String?)?.toIntOrNull() ?: 14)
-        versionName = "2.2.1"
+            ((findProperty("buildNumber") as String?)?.toIntOrNull() ?: 15)
+        versionName = "2.3.0"
     }
 
     signingConfigs {
@@ -89,4 +89,8 @@ dependencies {
     implementation(libs.wear.compose.material)
     implementation(libs.wear.compose.foundation)
     implementation(libs.play.services.wearable)
+
+    testImplementation(libs.junit)
+    // org.json steckt auf der Uhr im System; JVM-Tests brauchen eine echte Fassung.
+    testImplementation(libs.org.json)
 }

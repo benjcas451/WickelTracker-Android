@@ -127,6 +127,7 @@ fun HomeScreen(
                     Inhalt(
                         state = state,
                         onStoffwindel = viewModel::setzeStoffwindelActive,
+                        onToepfchen = viewModel::setzeToepfchenActive,
                         onAnlegen = viewModel::anlegen,
                         onLetztenRueckgaengig = { zeigeUndoNachfrage = true },
                     )
@@ -155,6 +156,7 @@ fun HomeScreen(
 private fun Inhalt(
     state: HomeUiState,
     onStoffwindel: (Boolean) -> Unit,
+    onToepfchen: (Boolean) -> Unit,
     onAnlegen: (WickelType) -> Unit,
     onLetztenRueckgaengig: () -> Unit,
 ) {
@@ -171,13 +173,27 @@ private fun Inhalt(
             }
         }
 
+        // Die Umschaltflächen gelten für den nächsten Eintrag. Sind beide
+        // Funktionen an, stehen beide da; „Ja“ bei der einen stellt die andere
+        // auf „Nein“ (ein Eintrag ist nie beides).
         if (state.stoffwindelEnabled) {
             item(key = "stoffwindel") {
                 MhSchalterZeile(
                     titel = "Stoffwindel",
-                    an = state.stoffwindelActive,
+                    an = state.zusatz.stoffwindel,
                     onWechsel = onStoffwindel,
                     symbol = R.drawable.ic_mh_diaper,
+                )
+                if (!state.toepfchenEnabled) Spacer(Modifier.height(Mh.abstand2))
+            }
+        }
+        if (state.toepfchenEnabled) {
+            item(key = "toepfchen") {
+                MhSchalterZeile(
+                    titel = "Töpfchen",
+                    an = state.zusatz.toepfchen,
+                    onWechsel = onToepfchen,
+                    symbol = R.drawable.ic_mh_potty,
                 )
                 Spacer(Modifier.height(Mh.abstand2))
             }
@@ -211,13 +227,17 @@ private fun Inhalt(
 
         state.stats?.let { stats ->
             item(key = "zuletzt") {
-                LetzterEintrag(last = stats.last, stoffwindelEnabled = state.stoffwindelEnabled)
+                LetzterEintrag(
+                    last = stats.last,
+                    stoffwindelEnabled = state.stoffwindelEnabled,
+                    toepfchenEnabled = state.toepfchenEnabled,
+                )
             }
             item(key = "stats") {
-                PeriodenBlock("Heute", stats.today, state.stoffwindelEnabled)
-                PeriodenBlock("Letzte 7 Tage", stats.week, state.stoffwindelEnabled)
-                PeriodenBlock("Letzte 21 Tage", stats.threeWeeks, state.stoffwindelEnabled)
-                PeriodenBlock("Letzte 30 Tage", stats.month, state.stoffwindelEnabled)
+                PeriodenBlock("Heute", stats.today, state.stoffwindelEnabled, state.toepfchenEnabled)
+                PeriodenBlock("Letzte 7 Tage", stats.week, state.stoffwindelEnabled, state.toepfchenEnabled)
+                PeriodenBlock("Letzte 21 Tage", stats.threeWeeks, state.stoffwindelEnabled, state.toepfchenEnabled)
+                PeriodenBlock("Letzte 30 Tage", stats.month, state.stoffwindelEnabled, state.toepfchenEnabled)
             }
         }
     }
@@ -227,7 +247,7 @@ private fun Inhalt(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LetzterEintrag(last: LastEntry, stoffwindelEnabled: Boolean) {
+private fun LetzterEintrag(last: LastEntry, stoffwindelEnabled: Boolean, toepfchenEnabled: Boolean) {
     val f = Mh.farben
     Column(Modifier.fillMaxWidth().padding(top = Mh.abstand6)) {
         MhTrennlinie()
@@ -264,6 +284,7 @@ private fun LetzterEintrag(last: LastEntry, stoffwindelEnabled: Boolean) {
                             )
                         }
                         if (stoffwindelEnabled && last.stoffwindel) MhMarke("Stoffwindel")
+                        if (toepfchenEnabled && last.toepfchen) MhMarke("Töpfchen")
                     }
                 }
             }
@@ -283,7 +304,12 @@ private fun LetzterEintrag(last: LastEntry, stoffwindelEnabled: Boolean) {
 // --- Statistik ---------------------------------------------------------------------
 
 @Composable
-private fun PeriodenBlock(titel: String, periode: PeriodStats, stoffwindelEnabled: Boolean) {
+private fun PeriodenBlock(
+    titel: String,
+    periode: PeriodStats,
+    stoffwindelEnabled: Boolean,
+    toepfchenEnabled: Boolean,
+) {
     MhGruppenLabel(
         titel,
         rechts = if (periode.total == 1) "1 Eintrag" else "${periode.total} Einträge",
@@ -302,6 +328,14 @@ private fun PeriodenBlock(titel: String, periode: PeriodStats, stoffwindelEnable
             punkt = { Spacer(Modifier.width(10.dp)) },
             label = "Stoffwindel",
             pct = periode.stoffwindelPct,
+            farbe = Mh.farben.textTertiary,
+        )
+    }
+    if (toepfchenEnabled) {
+        ProzentZeile(
+            punkt = { Spacer(Modifier.width(10.dp)) },
+            label = "Töpfchen",
+            pct = periode.toepfchenPct,
             farbe = Mh.farben.textTertiary,
         )
     }
