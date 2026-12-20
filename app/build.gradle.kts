@@ -33,8 +33,8 @@ android {
         // versionCode der Flutter-App liegen (zuletzt 10). Die CI uebergibt
         // -PbuildNumber=100+run_number (siehe .github/workflows/build-aab.yml),
         // lokal gilt der Fallback.
-        versionCode = (findProperty("buildNumber") as String?)?.toIntOrNull() ?: 15
-        versionName = "2.3.0"
+        versionCode = (findProperty("buildNumber") as String?)?.toIntOrNull() ?: 16
+        versionName = "2.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
