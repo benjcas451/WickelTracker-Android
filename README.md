@@ -231,7 +231,7 @@ sie führt eine eigene Outbox.
 
 Unter „Eintragen | Verlauf“ zeigt die App Diagramme über 7 Tage, 30 Tage,
 6 Monate und 1 Jahr. **Der Server rechnet alles aus, die App zeichnet nur**
-(Format: `docs/verlauf-vertrag.md` im Repo DesignGuide, Version 1). Kommt auf
+(Format: [`docs/verlauf-vertrag.md`](docs/verlauf-vertrag.md), Version 1). Kommt auf
 dem Server ein Diagramm dazu, erscheint es ohne neues Release.
 
 - `ui/MhVerlauf.kt`: Modell, Einlesen, Skala und Zahlformat, Zwischenspeicher,
@@ -285,6 +285,26 @@ liegen unter `<Basis-URL>api.php`. Alle Antworten JSON.
 | `POST api.php?action=undo` | Eintrag nach ID löschen: `{"id": 42}` |
 
 Lokale Tabelle: `entries(id, type, time, stoffwindel, toepfchen)`.
+
+Die App nutzt davon nur `stats`, `wickeln`, `undo_last` und `verlauf`; `last`, `heute` und `undo` sind für
+andere Programme da (z. B. Home Assistant).
+
+### Eigenen Server einrichten
+
+Die Server-Seite gehört nicht zu diesem Repo. Wer einen eigenen Server betreiben will, braucht HTTPS, PHP und
+MariaDB/MySQL, diese Tabelle und eine `api.php`, die die Aufrufe oben beantwortet und den Header `X-API-Key`
+prüft (sonst `401`). Dieselbe Anleitung steht in der App unter Einstellungen → „Aufbau API“ und
+„Aufbau Datenbank“.
+
+```sql
+CREATE TABLE entries (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  type VARCHAR(20) NOT NULL,                        -- urin, stuhlgang, beides
+  time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, -- UTC
+  stoffwindel TINYINT(1) NOT NULL DEFAULT 0,
+  toepfchen TINYINT(1) NOT NULL DEFAULT 0           -- nie zugleich mit stoffwindel
+) CHARACTER SET utf8mb4;
+```
 
 ### Stoffwindel und Töpfchen
 
